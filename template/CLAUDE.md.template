@@ -1,0 +1,53 @@
+# {{PROJECT_NAME}} — {{TAGLINE}}
+
+{{DESCRIPTION}}
+
+**Tech Stack:** {{TECH_STACK}}
+
+## How to Explore This Idea
+
+This project was scaffolded with `starthere` for rapid idea exploration. Use these commands:
+
+### Quick Start
+```
+/explore          # Full analysis: research + all 5 perspectives + synthesis
+/refine           # Iterate on exploration with feedback — archive, redirect, re-analyze
+/research         # Competitive analysis and market landscape
+```
+
+### Individual Perspectives
+```
+/marketer         # Target audience, positioning, value prop, growth
+/architect        # System boundaries, data model, tech stack, risks
+/customer         # Pain severity, adoption friction, aha moment, retention
+/operator         # Operational complexity, cost structure, sustainability
+/builder          # MVP definition, phase breakdown, sequencing
+```
+
+### Planning & Execution
+```
+/plan             # Convert synthesis into beads task plan
+/run-phase P0     # Execute ready tasks from a specific phase
+```
+
+### Headless (Non-Interactive)
+```
+bash scripts/explore.sh    # Chains research → explore → plan
+```
+
+## Project Structure
+
+- `docs/research.md` — Competitive analysis output
+- `docs/perspectives/` — Individual perspective analyses
+- `docs/synthesis.md` — Combined insights and recommendations
+- `src/` — Implementation code (once you start building)
+
+## Task Tracking
+
+This project uses beads (`bd`) for task management:
+```
+bd ready          # See what's ready to work on
+bd claim <id>     # Claim a task
+bd close <id>     # Mark complete
+bd ls             # List all tasks
+```

@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve the real directory of this script (works through symlinks)
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+STARTHERE_DIR="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
+TEMPLATE_DIR="$STARTHERE_DIR/template"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+DIM='\033[2m'
+BOLD='\033[1m'
+RESET='\033[0m'
+
+# Check dependencies
+check_deps() {
+  local missing=()
+  command -v gum >/dev/null 2>&1 || missing+=("gum")
+  command -v bd >/dev/null 2>&1 || missing+=("bd")
+  command -v git >/dev/null 2>&1 || missing+=("git")
+
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    echo -e "${RED}Missing dependencies: ${missing[*]}${RESET}"
+    echo "Install with:"
+    for dep in "${missing[@]}"; do
+      case "$dep" in
+        gum) echo "  brew install gum" ;;
+        bd)  echo "  See beads documentation for installation" ;;
+        git) echo "  brew install git" ;;
+      esac
+    done
+    exit 1
+  fi
+}
+
+# Escape string for use in sed replacement
+sed_escape() {
+  printf '%s' "$1" | sed 's/[&/\]/\\&/g'
+}
+
+# Upgrade an existing project's commands and skills from the template
+upgrade() {
+  local project_dir="$1"
+
+  # Validate it's a starthere project
+  if [[ ! -d "$project_dir/.claude/commands" ]] || [[ ! -d "$project_dir/.claude/skills" ]]; then
+    echo -e "${RED}Not a starthere project (no .claude/commands or .claude/skills found).${RESET}"
+    exit 1
+  fi
+
+  echo ""
+  gum style --foreground 212 --bold "  starthere upgrade  "
+  echo ""
+
+  # Show what will be updated
+  echo -e "${BOLD}Will replace:${RESET}"
+  echo -e "  ${DIM}.claude/commands/${RESET}  ← all workflow commands"
+  echo -e "  ${DIM}.claude/skills/${RESET}    ← all perspective skills"
+  echo -e "  ${DIM}.claude/settings.json${RESET}"
+  echo ""
+  echo -e "${BOLD}Will NOT touch:${RESET}"
+  echo -e "  ${DIM}CLAUDE.md${RESET}          ← your project config"
+  echo -e "  ${DIM}docs/${RESET}              ← your analysis output"
+  echo -e "  ${DIM}src/${RESET}               ← your code"
+  echo ""
+
+  gum confirm "Upgrade this project?" || { echo "Cancelled."; exit 0; }
+
+  # Replace commands and skills
+  rm -rf "$project_dir/.claude/commands"
+  rm -rf "$project_dir/.claude/skills"
+  cp -r "$TEMPLATE_DIR/.claude-template/commands" "$project_dir/.claude/commands"
+  cp -r "$TEMPLATE_DIR/.claude-template/skills" "$project_dir/.claude/skills"
+  cp "$TEMPLATE_DIR/.claude-template/settings.json" "$project_dir/.claude/settings.json"
+
+  # Copy any new template-level files (e.g., scripts/) without overwriting existing
+  if [[ -d "$TEMPLATE_DIR/scripts" ]]; then
+    mkdir -p "$project_dir/scripts"
+    cp -n "$TEMPLATE_DIR/scripts/"* "$project_dir/scripts/" 2>/dev/null || true
+  fi
+
+  echo ""
+  echo -e "${GREEN}${BOLD}Upgraded!${RESET} Commands and skills are now up to date."
+  echo ""
+
+  # Show what's new by listing commands
+  echo -e "${BOLD}Available commands:${RESET}"
+  for cmd in "$project_dir/.claude/commands/"*.md; do
+    local name
+    name=$(basename "$cmd" .md)
+    echo -e "  ${DIM}/$name${RESET}"
+  done
+  echo ""
+}
+
+# Main scaffold function
+scaffold() {
+  local project_name="$1"
+  local project_dir
+  project_dir="$(pwd)/$project_name"
+
+  # Check if directory already exists
+  if [[ -d "$project_dir" ]]; then
+    echo -e "${RED}Directory '$project_name' already exists.${RESET}"
+    exit 1
+  fi
+
+  # Gather project info
+  echo ""
+  gum style --foreground 212 --bold "  starthere — scaffold a new idea  "
+  echo ""
+
+  local tagline
+  tagline=$(gum input --placeholder "One-line tagline for $project_name" --prompt "> Tagline: " --width 60)
+
+  local description
+  description=$(gum write --placeholder "Describe the idea in 2-3 sentences..." --prompt.foreground 240 --header "> Description:" --width 72 --height 4)
+
+  local tech_stack
+  tech_stack=$(gum choose --header "> Primary tech stack:" \
+    "Node.js / TypeScript" \
+    "Python" \
+    "Go" \
+    "Rust" \
+    "Ruby / Rails" \
+    "Swift / iOS" \
+    "React Native / Expo" \
+    "Static / HTML" \
+    "Undecided")
+
+  # Confirm
+  echo ""
+  gum style --border rounded --padding "1 2" --border-foreground 212 \
+    "$(printf '%s\n\n' "$(gum style --bold "$project_name")" \
+    "$(gum style --foreground 240 "$tagline")" \
+    "" \
+    "$description" \
+    "" \
+    "$(gum style --foreground 240 "Stack: $tech_stack")")"
+  echo ""
+
+  gum confirm "Create this project?" || { echo "Cancelled."; exit 0; }
+
+  # Scaffold
+  echo ""
+  echo -e "${DIM}Scaffolding $project_name...${RESET}"
+
+  # Copy template
+  cp -r "$TEMPLATE_DIR" "$project_dir"
+
+  # Rename .claude-template → .claude
+  mv "$project_dir/.claude-template" "$project_dir/.claude"
+
+  # Substitute placeholders in CLAUDE.md
+  local escaped_name escaped_tagline escaped_tech
+  escaped_name=$(sed_escape "$project_name")
+  escaped_tagline=$(sed_escape "$tagline")
+  escaped_tech=$(sed_escape "$tech_stack")
+
+  mv "$project_dir/CLAUDE.md.template" "$project_dir/CLAUDE.md"
+
+  # Single-line substitutions
+  sed -i '' "s/{{PROJECT_NAME}}/$escaped_name/g" "$project_dir/CLAUDE.md"
+  sed -i '' "s/{{TAGLINE}}/$escaped_tagline/g" "$project_dir/CLAUDE.md"
+  sed -i '' "s/{{TECH_STACK}}/$escaped_tech/g" "$project_dir/CLAUDE.md"
+
+  # Multiline description substitution using awk
+  local escaped_desc
+  escaped_desc=$(printf '%s' "$description" | sed 's/[&/\]/\\&/g')
+  awk -v desc="$escaped_desc" '{gsub(/\{\{DESCRIPTION\}\}/, desc); print}' "$project_dir/CLAUDE.md" > "$project_dir/CLAUDE.md.tmp"
+  mv "$project_dir/CLAUDE.md.tmp" "$project_dir/CLAUDE.md"
+
+  # Init git
+  (
+    cd "$project_dir"
+    git init --quiet
+    git add -A
+    git commit --quiet -m "Initial scaffold from starthere"
+  )
+
+  # Init beads + pre-seed tasks
+  (
+    cd "$project_dir"
+    bd init 2>/dev/null || true
+
+    # Pre-seed beads
+    local research_id explore_id
+    research_id=$(bd add "Run /research — competitive analysis and market landscape" 2>/dev/null | grep -o '[a-zA-Z0-9_-]*' | head -1) || true
+    explore_id=$(bd add "Run /explore — multi-perspective idea analysis" 2>/dev/null | grep -o '[a-zA-Z0-9_-]*' | head -1) || true
+
+    # Stage beads files if any were created
+    git add -A 2>/dev/null || true
+    git commit --quiet -m "Add beads tracking with initial tasks" 2>/dev/null || true
+  )
+
+  echo ""
+  echo -e "${GREEN}${BOLD}Done!${RESET} Created ${BOLD}$project_name/${RESET}"
+  echo ""
+  echo -e "  ${DIM}cd $project_name${RESET}"
+  echo -e "  ${DIM}claude${RESET}          ${DIM}# start Claude Code${RESET}"
+  echo -e "  ${DIM}/explore${RESET}        ${DIM}# run full analysis${RESET}"
+  echo -e "  ${DIM}/research${RESET}       ${DIM}# competitive analysis${RESET}"
+  echo -e "  ${DIM}/marketer${RESET}       ${DIM}# marketing perspective${RESET}"
+  echo ""
+}
+
+# Entry point
+check_deps
+
+# Handle subcommands
+case "${1:-}" in
+  upgrade)
+    # upgrade [path] — defaults to current directory
+    upgrade_dir="${2:-.}"
+    upgrade "$(cd "$upgrade_dir" && pwd)"
+    exit 0
+    ;;
+esac
+
+project_name="${1:-}"
+if [[ -z "$project_name" ]]; then
+  project_name=$(gum input --placeholder "my-cool-idea" --prompt "> Project name: " --width 40)
+  if [[ -z "$project_name" ]]; then
+    echo -e "${RED}Project name is required.${RESET}"
+    exit 1
+  fi
+fi
+
+# Sanitize project name (lowercase, hyphens only)
+project_name=$(echo "$project_name" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -cd 'a-z0-9-')
+
+scaffold "$project_name"

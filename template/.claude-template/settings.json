@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(bd:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)",
+      "Bash(cat:*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Before stopping: check bd for any in_progress tasks. If you claimed tasks with bd, make sure they are either closed with bd close or have a status update with bd update."
+          }
+        ]
+      }
+    ]
+  }
+}
