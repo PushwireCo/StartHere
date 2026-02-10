@@ -13,6 +13,12 @@ Read CLAUDE.md for the project idea context.
 
 You are the orchestrator. Your job is to run research, invoke all 5 perspective analyses, then synthesize everything into a clear recommendation.
 
+## Step 0: Capture Direction (if provided)
+
+If the user provided arguments with the command (e.g., `/explore this is B2B SaaS for mid-market`), write those to `docs/direction.md`. This seeds the perspectives with focus areas from the start.
+
+If no arguments were provided, skip this step — the perspectives will run without direction, which is fine for a first pass.
+
 ## Step 1: Research (if not already done)
 
 Check if `docs/research.md` exists and has content. If not, run `/research` first to build the information foundation.
